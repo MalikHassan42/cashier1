@@ -1,0 +1,8 @@
+{
+  "name": "Thakaa POS (ذكاء)",
+  "description": "نظام نقاط بيع ذكي ومتكامل يدعم إدارة المخزون، الطلبات، والتحليل الاستراتيجي باستخدام Gemini AI.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}
