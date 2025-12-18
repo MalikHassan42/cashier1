@@ -1,3 +1,4 @@
+
 export enum DeviceType {
   MOBILE = 'MOBILE',
   TABLET = 'TABLET',
@@ -26,6 +27,22 @@ export enum OrderStatus {
   PENDING = 'PENDING'
 }
 
+// --- New Inventory Types ---
+
+export interface RawMaterial {
+  id: string;
+  name: string;
+  currentStock: number; // e.g., 5000 (grams)
+  unit: 'g' | 'ml' | 'pcs';
+  minLevel: number; // Alert level
+  maxLevel: number; // Full capacity
+}
+
+export interface RecipeItem {
+  rawMaterialId: string;
+  amount: number; // Amount needed per product
+}
+
 export interface Product {
   id: string;
   name: string;
@@ -33,12 +50,14 @@ export interface Product {
   category: string;
   image: string;
   sku: string;
-  stock: number;
+  stock: number; // Ready made items stock (like cake)
+  recipe?: RecipeItem[]; // Ingredients for made-to-order items
 }
 
 export interface CartItem extends Product {
   quantity: number;
   notes?: string;
+  selectedOptions?: string[]; // New: Stores "Ceramic, Extra Hot", "Takeaway", etc.
 }
 
 export interface Order {
@@ -63,4 +82,43 @@ export interface Supplier {
   name: string;
   balance: number;
   phone: string;
+  email: string;
+}
+
+export interface SupplierTransaction {
+  id: string;
+  supplierId: string;
+  date: Date;
+  type: 'INVOICE' | 'PAYMENT';
+  amount: number;
+  reference: string;
+  description: string;
+}
+
+// --- Admin Types ---
+
+export interface Employee {
+  id: string;
+  name: string;
+  role: 'Manager' | 'Cashier' | 'Barista';
+  phone: string;
+  salary: number;
+  shift: 'Morning' | 'Evening';
+}
+
+export interface Customer {
+  id: string;
+  name: string;
+  phone: string;
+  loyaltyPoints: number;
+  totalSpent: number;
+  lastVisit: Date;
+}
+
+export interface Expense {
+  id: string;
+  category: string;
+  amount: number;
+  date: Date;
+  description: string;
 }

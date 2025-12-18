@@ -1,25 +1,35 @@
-import React, { useState, useEffect } from 'react';
-import { DeviceType, Product, Order, CartItem, PaymentMethod, DeliveryProvider, OrderStatus } from './types';
-import { INITIAL_PRODUCTS, INITIAL_ORDERS, CHART_DATA } from './constants';
+import React, { useState } from 'react';
+import { DeviceType, Product, Order, CartItem, PaymentMethod, DeliveryProvider, OrderStatus, Employee, Customer, Expense, Supplier, RawMaterial } from './types';
+import { INITIAL_PRODUCTS, INITIAL_ORDERS, CHART_DATA, INITIAL_EMPLOYEES, INITIAL_CUSTOMERS, INITIAL_EXPENSES, INITIAL_SUPPLIERS, INITIAL_RAW_MATERIALS } from './constants';
 import Layout from './components/Layout';
 import POS from './components/POS';
 import Dashboard from './components/Dashboard';
 import Inventory from './components/Inventory';
 import Orders from './components/Orders';
 import Reports from './components/Reports';
+import Settings from './components/Settings';
+import Admin from './components/Admin';
+import { SettingsProvider } from './contexts/SettingsContext';
 import { Smartphone, Tablet, Monitor } from 'lucide-react';
 
-const App: React.FC = () => {
+const AppContent: React.FC = () => {
   const [deviceType, setDeviceType] = useState<DeviceType>(DeviceType.UNSET);
   const [activeTab, setActiveTab] = useState('pos');
   
   // App Data State (Mock Database)
   const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
   const [orders, setOrders] = useState<Order[]>(INITIAL_ORDERS);
+  
+  // New Admin & Inventory States
+  const [employees, setEmployees] = useState<Employee[]>(INITIAL_EMPLOYEES);
+  const [customers, setCustomers] = useState<Customer[]>(INITIAL_CUSTOMERS);
+  const [expenses, setExpenses] = useState<Expense[]>(INITIAL_EXPENSES);
+  const [suppliers, setSuppliers] = useState<Supplier[]>(INITIAL_SUPPLIERS);
+  const [rawMaterials, setRawMaterials] = useState<RawMaterial[]>(INITIAL_RAW_MATERIALS);
 
   // Computed stats for dashboard
   const totalSales = orders.filter(o => o.status === OrderStatus.COMPLETED).reduce((sum, o) => sum + o.total, 0);
-  const orderCount = orders.length;
+  const orderCount = orders.filter(o => o.status === OrderStatus.COMPLETED).length;
 
   const handleCreateOrder = (items: CartItem[], total: number, payment: PaymentMethod, provider?: DeliveryProvider) => {
     const newOrder: Order = {
@@ -36,7 +46,7 @@ const App: React.FC = () => {
     
     setOrders(prev => [newOrder, ...prev]);
     
-    // Update Stock (Simple version)
+    // 1. Update Ready-Made Product Stock
     setProducts(prev => prev.map(p => {
       const soldItem = items.find(i => i.id === p.id);
       if (soldItem) {
@@ -44,6 +54,41 @@ const App: React.FC = () => {
       }
       return p;
     }));
+
+    // 2. Deduct Raw Materials based on Recipe
+    setRawMaterials(prevMaterials => {
+        const newMaterials = [...prevMaterials];
+        
+        items.forEach(item => {
+            if (item.recipe) {
+                // Loop through ingredients in the product recipe
+                item.recipe.forEach(ingredient => {
+                    const materialIndex = newMaterials.findIndex(m => m.id === ingredient.rawMaterialId);
+                    if (materialIndex > -1) {
+                        // Deduct amount * qty sold
+                        const deduction = ingredient.amount * item.quantity;
+                        newMaterials[materialIndex] = {
+                            ...newMaterials[materialIndex],
+                            currentStock: Math.max(0, newMaterials[materialIndex].currentStock - deduction)
+                        };
+                    }
+                });
+            }
+        });
+        return newMaterials;
+    });
+  };
+
+  const handleRefundOrder = (orderId: string) => {
+    setOrders(prev => prev.map(o => {
+        if (o.id === orderId) {
+            return { ...o, status: OrderStatus.REFUNDED };
+        }
+        return o;
+    }));
+    // Note: We intentionally do NOT add back raw materials (coffee/milk) because they are wasted.
+    // However, if we tracked ready-made items like Cakes, we might want to add them back if they are resellable.
+    // For this implementation, we assume food safety rules prevent restocking returned F&B items.
   };
 
   // 1. Device Selection Screen
@@ -117,7 +162,17 @@ const App: React.FC = () => {
           <Dashboard 
             salesData={CHART_DATA} 
             totalSales={totalSales} 
-            orderCount={orderCount} 
+            orderCount={orderCount}
+            rawMaterials={rawMaterials}
+          />
+        )}
+
+        {activeTab === 'admin' && (
+          <Admin 
+            employees={employees} setEmployees={setEmployees}
+            customers={customers} setCustomers={setCustomers}
+            expenses={expenses} setExpenses={setExpenses}
+            suppliers={suppliers} totalRevenue={totalSales}
           />
         )}
         
@@ -129,14 +184,28 @@ const App: React.FC = () => {
           <Inventory 
             products={products} 
             setProducts={setProducts} 
+            rawMaterials={rawMaterials}
+            setRawMaterials={setRawMaterials}
           />
         )}
         
         {activeTab === 'orders' && (
-          <Orders orders={orders} />
+          <Orders orders={orders} onRefundOrder={handleRefundOrder} />
+        )}
+
+        {activeTab === 'settings' && (
+          <Settings />
         )}
       </div>
     </Layout>
+  );
+};
+
+const App: React.FC = () => {
+  return (
+    <SettingsProvider>
+      <AppContent />
+    </SettingsProvider>
   );
 };
 
